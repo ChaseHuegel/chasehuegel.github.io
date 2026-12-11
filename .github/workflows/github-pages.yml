@@ -4,13 +4,37 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
 
 jobs:
   github-pages:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - uses: helaili/jekyll-action@v2
         with:
-          token: ${{ secrets.CUSTOM_GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           target_branch: gh-pages
+
+      # helaili/jekyll-action exits 0 even when its push is rejected, so check
+      # that gh-pages actually advanced instead of trusting the step result.
+      - name: Verify gh-pages was updated
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          message=$(gh api "repos/${GITHUB_REPOSITORY}/commits/gh-pages" --jq .commit.message)
+          echo "$message"
+          case "$message" in
+            *"$GITHUB_SHA"*) ;;
+            *)
+              echo "::error::gh-pages does not point at a build of $GITHUB_SHA"
+              exit 1
+              ;;
+          esac
