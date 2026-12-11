@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>bitfish — Independent Game Studio &amp; Systems Engineering</title>
+    <link rel="icon" type="image/png" href="/images/bitfish.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* 16-Bit Pelagic Deep-Sea Palette — Sampled from bitfish-deep-sea & bitfish mascot */
+            --sea-band-1: #134170;
+            --sea-band-2: #103760;
+            --sea-band-3: #0D2D50;
+            --sea-band-4: #0A2440;
+            --sea-band-5: #081B31;
+            --sea-band-6: #061324;
+
+            --surface: rgba(11, 35, 62, 0.88);
+            --surface-solid: #0B2542;
+            --surface-raised: #0F3258;
+            --surface-deep: #07192E;
+            --border-dim: #1E5085;
+            --border-bright: #3B82C4;
+
+            --text-main: #F0F7FF;
+            --text-muted: #9DC3E6;
+            --text-subtle: #6E98C2;
+
+            --amber: #F59E0B;
+            --amber-bright: #FBBF24;
+            --aqua: #2DD4BF;
+            --aqua-bright: #5EEAD4;
+            --cyan: #4CC6FF;
+            --cyan-bright: #8CE0FF;
+            --pink: #FF8FB8;
+            --shadow-deep: #030A14;
+
+            --font-pixel: 'Silkscreen', monospace;
+            --font-display: 'Space Grotesk', sans-serif;
+            --font-sans: 'IBM Plex Sans', sans-serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            background-color: var(--sea-band-6);
+        }
+
+        body {
+            background-color: var(--sea-band-6);
+            background-image: linear-gradient(
+                to bottom,
+                var(--sea-band-1) 0%, var(--sea-band-1) 16.66%,
+                var(--sea-band-2) 16.66%, var(--sea-band-2) 33.33%,
+                var(--sea-band-3) 33.33%, var(--sea-band-3) 50%,
+                var(--sea-band-4) 50%, var(--sea-band-4) 66.66%,
+                var(--sea-band-5) 66.66%, var(--sea-band-5) 83.33%,
+                var(--sea-band-6) 83.33%, var(--sea-band-6) 100%
+            );
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+            position: relative;
+            overflow-x: hidden;
+            padding-bottom: 56px;
+        }
+
+        ::selection {
+            background-color: var(--cyan);
+            color: #061324;
+        }
+
+        /* Ambient 16-Bit Pixel Bubbles Canvas */
+        .deep-sea-bubbles {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Main Content Wrapper */
+        .studio-page {
+            position: relative;
+            z-index: 1;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* =========================================================
+           INTERACTIVE MASCOT & WORDMARK
+           ========================================================= */
+        @keyframes bitfishSwim {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+
+        .bitfish-mascot-btn {
+            background: transparent;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            flex-shrink: 0;
+            animation: bitfishSwim 3.2s steps(2, end) infinite;
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .bitfish-mascot-btn:hover {
+            animation-play-state: paused;
+            transform: translateY(-3px) scale(1.08);
+        }
+
+        .bitfish-mascot-btn:active {
+            transform: translateY(1px) scale(0.96);
+        }
+
+        .bitfish-sprite {
+            width: 76px;
+            height: 70px;
+            display: block;
+            object-fit: contain;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            filter: drop-shadow(0 4px 0px rgba(4, 12, 24, 0.75));
+        }
+
+        .bitfish-sprite.eye-blink { display: none; }
+        .bitfish-mascot-btn.is-blinking .bitfish-sprite.eye-open,
+        .bitfish-mascot-btn:hover .bitfish-sprite.eye-open { display: none; }
+        .bitfish-mascot-btn.is-blinking .bitfish-sprite.eye-blink,
+        .bitfish-mascot-btn:hover .bitfish-sprite.eye-blink { display: block; }
+
+        @keyframes mouthBubblePop {
+            0% { opacity: 1; transform: translate(0, 0) scale(1); }
+            70% { opacity: 0.95; transform: translate(-6px, -14px) scale(1); }
+            100% { opacity: 0; transform: translate(-9px, -20px) scale(1.25); }
+        }
+
+        .mouth-bubble-pop {
+            position: absolute;
+            left: 2px;
+            top: 28px;
+            width: 7px;
+            height: 7px;
+            border: 2px solid var(--cyan-bright);
+            background-color: rgba(140, 224, 255, 0.25);
+            pointer-events: none;
+            animation: mouthBubblePop 0.55s steps(5, end) forwards;
+        }
+
+        .bitfish-wordmark-svg {
+            height: 36px;
+            width: auto;
+            display: block;
+            object-fit: contain;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            mix-blend-mode: screen;
+        }
+
+        .brand-tagline-dot {
+            color: var(--pink);
+            font-weight: 700;
+        }
+
+        /* =========================================================
+           STUDIO SURFACE / HERO
+           ========================================================= */
+        .studio-hero {
+            padding: 56px 0 48px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 18px;
+        }
+
+        .hero-lockup {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .hero-tagline {
+            font-family: var(--font-mono);
+            font-size: 0.96rem;
+            color: var(--text-main);
+            max-width: 580px;
+        }
+
+        .hero-submeta {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .hero-nav {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .hero-nav a {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-main);
+            text-decoration: none;
+            padding: 8px 14px;
+            background: rgba(7, 25, 46, 0.65);
+            border: 2px solid var(--border-bright);
+            box-shadow: 3px 3px 0px var(--shadow-deep);
+            transition: transform 0.1s ease, border-color 0.12s ease, color 0.12s ease;
+        }
+
+        .hero-nav a:hover {
+            transform: translate(-1px, -1px);
+            border-color: var(--cyan-bright);
+            color: var(--cyan-bright);
+        }
+
+        /* Section Eyebrows Floating in Water */
+        .depth-divider {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 54px 0 22px 0;
+            font-family: var(--font-pixel);
+            font-size: 0.74rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--cyan-bright);
+        }
+
+        .depth-divider::after {
+            content: "";
+            flex: 1;
+            height: 2px;
+            background: linear-gradient(to right, rgba(76, 198, 255, 0.45), transparent);
+        }
+
+        /* =========================================================
+           SHARED MEDIA, BUTTONS & STATUS CHIPS
+           ========================================================= */
+        .game-media {
+            position: relative;
+            overflow: hidden;
+            background-color: #071322;
+        }
+
+        .game-media img,
+        .game-media canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .game-media.pebble-media {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .game-media.pebble-media img,
+        .game-media.pebble-media canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 640px;
+            height: 360px;
+            max-width: none;
+            max-height: none;
+            object-fit: fill;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .wayward-media {
+            aspect-ratio: 920 / 430;
+        }
+
+        .pebble-media {
+            aspect-ratio: 16 / 9;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 12px 18px;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+        }
+
+        .btn-amber {
+            background-color: var(--amber);
+            color: #07111F;
+            border: 2px solid #040B14;
+        }
+
+        .btn-amber:hover {
+            background-color: var(--amber-bright);
+        }
+
+        .btn-ghost {
+            background-color: rgba(8, 25, 46, 0.8);
+            color: var(--text-main);
+            border: 2px solid var(--border-bright);
+        }
+
+        .btn-ghost:hover {
+            border-color: var(--cyan);
+            color: var(--cyan-bright);
+            background-color: rgba(15, 50, 88, 0.9);
+        }
+
+        .btn-cyan {
+            background-color: rgba(8, 25, 46, 0.85);
+            color: var(--cyan-bright);
+            border: 2px solid var(--cyan);
+        }
+
+        .btn-cyan:hover {
+            background-color: var(--cyan);
+            color: #061324;
+        }
+
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 4px 10px;
+        }
+
+        .status-chip.is-amber {
+            color: var(--amber-bright);
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+
+        .status-chip.is-aqua {
+            color: var(--aqua-bright);
+            background: rgba(45, 212, 191, 0.14);
+            border: 1px solid rgba(45, 212, 191, 0.45);
+        }
+
+        .status-chip.is-cyan {
+            color: var(--cyan-bright);
+            background: rgba(76, 198, 255, 0.14);
+            border: 1px solid rgba(76, 198, 255, 0.45);
+        }
+
+        /* =========================================================
+           MID-WATER / GAMES SHOWCASE
+           ========================================================= */
+        .games-showcase {
+            display: flex;
+            flex-direction: column;
+            gap: 36px;
+        }
+
+        .game-card {
+            background: var(--surface);
+            backdrop-filter: blur(6px);
+            border: 2px solid var(--border-bright);
+            box-shadow: 8px 8px 0px var(--shadow-deep);
+        }
+
+        /* Wayward Beyond: Wide Flagship Cartridge */
+        .game-card.wayward-card .game-body {
+            padding: 28px 30px;
+            display: grid;
+            grid-template-columns: 1.25fr 0.75fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        /* Pebble & Fin: Horizontal Split Card */
+        .game-card.pebble-card {
+            display: grid;
+            grid-template-columns: 1.18fr 1fr;
+            align-items: stretch;
+            border-color: rgba(45, 212, 191, 0.6);
+        }
+
+        .game-card.pebble-card .pebble-media {
+            aspect-ratio: auto;
+            min-height: 320px;
+            border-right: 2px solid rgba(45, 212, 191, 0.45);
+        }
+
+        .game-card.pebble-card .game-body {
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .game-card.pebble-card .game-title {
+            font-size: clamp(1.6rem, 2.5vw, 2rem);
+            margin: 6px 0 6px 0;
+        }
+
+        .game-card.pebble-card .game-pitch {
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .game-card.pebble-card .feature-chips {
+            margin-top: 12px;
+            gap: 6px;
+        }
+
+        .game-title {
+            font-family: var(--font-display);
+            font-size: clamp(1.75rem, 3vw, 2.35rem);
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #FFFFFF;
+            margin: 8px 0 10px 0;
+            line-height: 1.08;
+        }
+
+        .game-pitch {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .feature-chips {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-rows: 1fr;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .feature-chip {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-main);
+            background: rgba(6, 20, 38, 0.75);
+            border: 1px solid var(--border-dim);
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .feature-chip strong {
+            color: var(--amber-bright);
+        }
+
+        .pebble-card .feature-chip {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 2px;
+            padding: 8px 10px;
+            line-height: 1.35;
+        }
+
+        .pebble-card .feature-chip strong {
+            color: var(--aqua-bright);
+        }
+
+        .game-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .game-actions .btn {
+            width: 100%;
+            justify-content: space-between;
+            box-shadow: 3px 3px 0px var(--shadow-deep);
+        }
+
+        .game-actions .btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px var(--shadow-deep);
+        }
+
+        .platform-box {
+            background: rgba(6, 20, 38, 0.75);
+            border: 1.5px solid rgba(45, 212, 191, 0.5);
+            padding: 12px 14px;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .platform-box strong {
+            color: var(--aqua-bright);
+            text-transform: uppercase;
+            font-size: 0.68rem;
+            letter-spacing: 0.06em;
+        }
+
+        /* =========================================================
+           DEEP SEA / SWORDFISH ENGINE TRENCH
+           ========================================================= */
+        .engine-panel {
+            background: rgba(6, 20, 38, 0.9);
+            border: 2px solid var(--border-dim);
+            box-shadow: 8px 8px 0px var(--shadow-deep);
+            padding: 28px 30px;
+        }
+
+        .engine-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+            padding-bottom: 22px;
+            border-bottom: 1px solid var(--border-dim);
+            margin-bottom: 22px;
+        }
+
+        .engine-title-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .engine-title-row h2 {
+            font-family: var(--font-display);
+            font-size: 1.65rem;
+            color: #FFFFFF;
+        }
+
+        .swordfish-mascot-inline {
+            height: 34px;
+            width: auto;
+            object-fit: contain;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            flex-shrink: 0;
+        }
+
+        .engine-desc {
+            max-width: 660px;
+            font-size: 0.92rem;
+            color: var(--text-muted);
+        }
+
+        .module-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+        }
+
+        .module-card {
+            background: rgba(11, 35, 62, 0.75);
+            border: 1px solid var(--border-dim);
+            padding: 16px 18px;
+        }
+
+        .module-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .module-name {
+            font-family: var(--font-mono);
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--cyan-bright);
+        }
+
+        .module-tag {
+            font-family: var(--font-mono);
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            color: var(--text-subtle);
+        }
+
+        .module-card p {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* =========================================================
+           SEAFLOOR / CONTACT & FOOTER
+           ========================================================= */
+        .contact-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+
+        .contact-card {
+            background: rgba(6, 20, 38, 0.88);
+            border: 2px solid var(--border-dim);
+            box-shadow: 4px 4px 0px var(--shadow-deep);
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .comms-role {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-subtle);
+        }
+
+        .comms-action-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .comms-email {
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-main);
+            text-decoration: none;
+        }
+
+        .comms-email:hover {
+            color: var(--amber-bright);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .inline-copy-btn {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            background: rgba(15, 50, 88, 0.8);
+            border: 1px solid var(--border-bright);
+            color: var(--text-main);
+            padding: 4px 10px;
+            cursor: pointer;
+            transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        }
+
+        .inline-copy-btn:hover {
+            background: var(--amber);
+            border-color: var(--amber-bright);
+            color: #061324;
+        }
+
+        .inline-copy-btn.copied {
+            background: var(--cyan);
+            border-color: var(--cyan-bright);
+            color: #061324;
+        }
+
+        .site-footer {
+            margin-top: 36px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(76, 198, 255, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .colophon-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .colophon-sprite {
+            width: 22px;
+            height: 20px;
+            display: block;
+            object-fit: contain;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .site-footer a {
+            color: var(--cyan-bright);
+            text-decoration: none;
+        }
+
+        .site-footer a:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        /* Toast Notification */
+        .toast-notice {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 100;
+            background: #0B2542;
+            color: #FFFFFF;
+            border: 1.5px solid var(--cyan);
+            box-shadow: 4px 4px 0px #030A14;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            padding: 10px 16px;
+            opacity: 0;
+            transform: translateY(8px);
+            pointer-events: none;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+
+        .toast-notice.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 880px) {
+            .game-card.wayward-card .game-body,
+            .game-card.pebble-card,
+            .module-grid,
+            .contact-grid {
+                grid-template-columns: 1fr;
+            }
+            .game-card.pebble-card .pebble-media {
+                border-right: none;
+                border-bottom: 2px solid rgba(45, 212, 191, 0.45);
+                min-height: 220px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .feature-chips {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .bitfish-mascot-btn { animation: none !important; transition: none !important; }
+            .deep-sea-bubbles, .mouth-bubble-pop { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient 16-bit rising pixel bubbles -->
+    <canvas class="deep-sea-bubbles" id="seaBubblesCanvas" aria-hidden="true"></canvas>
+
+    <div class="studio-page">
+        <!-- STUDIO SURFACE / HERO -->
+        <header class="studio-hero">
+            <div class="hero-lockup">
+                <button type="button" class="bitfish-mascot-btn" id="bitfishMascot" title="bitfish — click to blow bubbles!" aria-label="bitfish mascot">
+                    <img
+                        src="/images/bitfish.png"
+                        alt="bitfish mascot"
+                        class="bitfish-sprite eye-open"
+                    >
+                    <img
+                        src="/images/bitfish_blink.png"
+                        alt=""
+                        aria-hidden="true"
+                        class="bitfish-sprite eye-blink"
+                    >
+                </button>
+                <div class="hero-text-col">
+                    <a href="#" aria-label="bitfish home" style="display:inline-flex; text-decoration:none;">
+                        <img
+                            src="/images/wordmark.png"
+                            alt="bitfish"
+                            class="bitfish-wordmark-svg"
+                        >
+                    </a>
+                </div>
+            </div>
+
+            <p class="hero-tagline">Building immersive worlds <span class="brand-tagline-dot">·</span> Bit by bit</p>
+            <div class="hero-submeta">Independent Game &amp; Software Studio · Ohio, USA</div>
+
+            <nav class="hero-nav" aria-label="Studio navigation">
+                <a href="#games">Our Games</a>
+                <a href="#swordfish">Swordfish Engine</a>
+                <a href="#contact">Contact</a>
+            </nav>
+        </header>
+
+        <!-- GAMES SECTION -->
+        <main>
+            <div class="depth-divider" id="games">Our Games</div>
+
+            <section class="games-showcase" aria-label="bitfish Games">
+                <!-- GAME 1: WAYWARD BEYOND -->
+                <article class="game-card wayward-card" id="wayward">
+                    <div class="game-media wayward-media">
+                        <img
+                            src="/images/library_header.png"
+                            alt="Wayward Beyond — Library Header Artwork"
+                            onerror="this.onerror=null; this.src='https://placehold.co/1120x523/080A0F/E6EDF3?text=Wayward+Beyond';"
+                        >
+                    </div>
+                    <div class="game-body">
+                        <div>
+                            <span class="status-chip is-amber">In Development · Retro-Future Sandbox RPG</span>
+                            <h1 class="game-title">Wayward Beyond</h1>
+                            <p class="game-pitch">
+                                A retro-future sandbox RPG set in a frontier-era galaxy with procedurally-generated elements. Create custom ships and stations, explore uncharted worlds, haul cargo across outposts, and battle in gravity or zero-g.
+                            </p>
+                            <div class="feature-chips" aria-label="Wayward Beyond pillars">
+                                <span class="feature-chip"><strong>Create</strong> Ships &amp; Stations</span>
+                                <span class="feature-chip"><strong>Explore</strong> Frontier Galaxy</span>
+                                <span class="feature-chip"><strong>Trade</strong> Cargo &amp; Outposts</span>
+                                <span class="feature-chip"><strong>Battle</strong> Gravity &amp; Zero-G</span>
+                            </div>
+                        </div>
+
+                        <div class="game-actions">
+                            <a href="https://store.steampowered.com/app/385280/Wayward_Beyond/" class="btn btn-amber" target="_blank" rel="noopener noreferrer">
+                                <span>Wishlist &amp; Playtest on Steam</span><span>↗</span>
+                            </a>
+                            <a href="https://discord.gg/Mh4797252B" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">
+                                <span>Join Discord</span><span>↗</span>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- GAME 2: PEBBLE & FIN -->
+                <article class="game-card pebble-card" id="pebble">
+                    <div class="game-media pebble-media" id="pebbleHeroStage">
+                        <img
+                            id="pebbleHeroImg"
+                            src="/images/pebble_fin_clean.png"
+                            alt="Pebble &amp; Fin — Sunlit Pond Aquarium Cutaway"
+                            onerror="renderPebbleTankFallback(this);"
+                        >
+                    </div>
+                    <div class="game-body">
+                        <div>
+                            <span class="status-chip is-aqua">Upcoming · Cozy-Meets-Chaotic Aquarium Sim</span>
+                            <h2 class="game-title">Pebble &amp; Fin</h2>
+                            <p class="game-pitch">
+                                Evolves the classic <em>Insaniquarium</em> formula into a generational all-ages sandbox you can carry everywhere. Care for your pets with difficulty tuning from a cozy fishbowl to frantic arcade management.
+                            </p>
+                            <div class="feature-chips" aria-label="Pebble & Fin modes">
+                                <span class="feature-chip"><strong>Expedition</strong> 10–15m Stages</span>
+                                <span class="feature-chip"><strong>Deep-End</strong> Endless Runs</span>
+                                <span class="feature-chip"><strong>Living-Tank</strong> Real-Time Daily</span>
+                                <span class="feature-chip"><strong>Collection</strong> Shared Catalog</span>
+                            </div>
+                        </div>
+
+                        <div class="game-actions">
+                            <div class="platform-box">
+                                <strong>Coming Soon</strong>
+                                <span>PC, Steam Deck, iOS, Android &amp; Web Browser</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- DEEP SEA / SWORDFISH ENGINE -->
+            <div class="depth-divider" id="swordfish">Our Technology</div>
+
+            <section class="engine-panel" aria-labelledby="swordfish-heading">
+                <div class="engine-header">
+                    <div>
+                        <div class="engine-title-row">
+                            <img
+                                src="https://raw.githubusercontent.com/ChaseHuegel/swordfish-engine/refs/heads/main/Swordfish/Manifest/swordfish.png"
+                                alt="Swordfish Engine Mascot"
+                                class="swordfish-mascot-inline"
+                                onerror="this.style.display='none';"
+                            >
+                            <h2 id="swordfish-heading">Swordfish Engine</h2>
+                            <span class="status-chip is-cyan">Open Source · C#</span>
+                        </div>
+                        <p class="engine-desc">
+                            A data-oriented C# game engine built from the ground up to power <em>Wayward Beyond</em>—engineered for multithreaded simulation, modular architecture, and native modding support.
+                        </p>
+                    </div>
+
+                    <a href="https://github.com/ChaseHuegel/swordfish-engine" class="btn btn-cyan" target="_blank" rel="noopener noreferrer">
+                        <span>View on GitHub</span><span>↗</span>
+                    </a>
+                </div>
+
+                <div class="module-grid">
+                    <div class="module-card">
+                        <div class="module-head">
+                            <span class="module-name">Krill</span>
+                            <span class="module-tag">Data-Oriented ECS</span>
+                        </div>
+                        <p>Archetype-based entity component system designed for cache-friendly memory layouts and fast frame updates.</p>
+                    </div>
+
+                    <div class="module-card">
+                        <div class="module-head">
+                            <span class="module-name">Reef</span>
+                            <span class="module-tag">UI Framework</span>
+                        </div>
+                        <p>Hardware-accelerated user interface library built for in-game HUDs, menus, and engine tooling.</p>
+                    </div>
+
+                    <div class="module-card">
+                        <div class="module-head">
+                            <span class="module-name">Needlefish</span>
+                            <span class="module-tag">Binary Serialization</span>
+                        </div>
+                        <p>High-throughput deterministic binary serialization for network replication and world saves.</p>
+                    </div>
+
+                    <div class="module-card">
+                        <div class="module-head">
+                            <span class="module-name">Shoal</span>
+                            <span class="module-tag">Modular App Host</span>
+                        </div>
+                        <p>Mod-friendly application host providing dependency injection, containerization, C# scripting, and native module-based modding.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEAFLOOR / CONTACT -->
+            <div class="depth-divider" id="contact">Get in Touch</div>
+
+            <section class="contact-grid" aria-label="Studio contact addresses">
+                <div class="contact-card">
+                    <span class="comms-role">Support &amp; Playtest</span>
+                    <div class="comms-action-line">
+                        <a href="mailto:support@bitfish.dev" class="comms-email">support@bitfish.dev</a>
+                        <button type="button" class="inline-copy-btn" onclick="copyAddress('support@bitfish.dev', this)">Copy</button>
+                    </div>
+                </div>
+
+                <div class="contact-card">
+                    <span class="comms-role">General &amp; Press</span>
+                    <div class="comms-action-line">
+                        <a href="mailto:contact@bitfish.dev" class="comms-email">contact@bitfish.dev</a>
+                        <button type="button" class="inline-copy-btn" onclick="copyAddress('contact@bitfish.dev', this)">Copy</button>
+                    </div>
+                </div>
+
+                <div class="contact-card">
+                    <span class="comms-role">Business &amp; Licensing</span>
+                    <div class="comms-action-line">
+                        <a href="mailto:business@bitfish.dev" class="comms-email">business@bitfish.dev</a>
+                        <button type="button" class="inline-copy-btn" onclick="copyAddress('business@bitfish.dev', this)">Copy</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="site-footer">
+            <div class="colophon-brand">
+                <img
+                    src="/images/bitfish_blink.png"
+                    alt="bitfish"
+                    class="colophon-sprite"
+                >
+                <span>© 2026 bitfish LLC</span>
+            </div>
+            <div>
+                <a href="https://github.com/ChaseHuegel" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            </div>
+        </footer>
+    </div>
+
+    <div class="toast-notice" id="copyToast" role="status" aria-live="polite"></div>
+
+    <script>
+        let toastTimer = null;
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Ambient 16-Bit Pixel Bubble Field
+        function createPixelBubbleField(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || prefersReducedMotion) return null;
+            const ctx = canvas.getContext('2d');
+            const pixelScale = 3;
+            let logicalW = 0;
+            let logicalH = 0;
+            const bubbles = [];
+
+            function resize() {
+                logicalW = Math.max(1, Math.ceil(window.innerWidth / pixelScale));
+                logicalH = Math.max(1, Math.ceil(window.innerHeight / pixelScale));
+                canvas.width = logicalW;
+                canvas.height = logicalH;
+            }
+
+            function spawnBubble(randomY = true) {
+                return {
+                    x: Math.floor(Math.random() * logicalW),
+                    y: randomY ? Math.floor(Math.random() * logicalH) : logicalH + 3,
+                    speed: 0.12 + Math.random() * 0.2,
+                    wobblePhase: Math.random() * Math.PI * 2,
+                    wobbleSpeed: 0.02 + Math.random() * 0.02,
+                    isRing: Math.random() > 0.45,
+                    alpha: 0.3 + Math.random() * 0.45
+                };
+            }
+
+            resize();
+            const count = Math.min(36, Math.max(18, Math.floor((logicalW * logicalH) / 4800)));
+            for (let i = 0; i < count; i++) bubbles.push(spawnBubble(true));
+            window.addEventListener('resize', resize);
+
+            function tick() {
+                ctx.clearRect(0, 0, logicalW, logicalH);
+                for (let i = 0; i < bubbles.length; i++) {
+                    const b = bubbles[i];
+                    b.y -= b.speed;
+                    b.wobblePhase += b.wobbleSpeed;
+                    if (b.y < -4) bubbles[i] = spawnBubble(false);
+
+                    const px = Math.round(b.x + Math.sin(b.wobblePhase) * 1.4);
+                    const py = Math.round(b.y);
+                    ctx.fillStyle = `rgba(116, 198, 245, ${b.alpha.toFixed(2)})`;
+                    if (b.isRing) {
+                        ctx.fillRect(px, py - 1, 1, 1);
+                        ctx.fillRect(px - 1, py, 1, 1);
+                        ctx.fillRect(px + 1, py, 1, 1);
+                        ctx.fillRect(px, py + 1, 1, 1);
+                    } else {
+                        ctx.fillRect(px, py, 1, 1);
+                    }
+                }
+                requestAnimationFrame(tick);
+            }
+
+            requestAnimationFrame(tick);
+
+            return {
+                burst(screenX, screenY) {
+                    const bx = Math.floor(screenX / pixelScale);
+                    const by = Math.floor(screenY / pixelScale);
+                    for (let i = 0; i < 6; i++) {
+                        bubbles.push({
+                            x: bx + Math.floor((Math.random() - 0.5) * 14),
+                            y: by + Math.floor((Math.random() - 0.5) * 10),
+                            speed: 0.28 + Math.random() * 0.25,
+                            wobblePhase: Math.random() * Math.PI * 2,
+                            wobbleSpeed: 0.04,
+                            isRing: i % 2 === 0,
+                            alpha: 0.85
+                        });
+                        if (bubbles.length > 52) bubbles.shift();
+                    }
+                }
+            };
+        }
+
+        const seaBubbles = createPixelBubbleField('seaBubblesCanvas');
+
+        // Interactive & periodic happy blink + mouth bubble pop for bitfish mascot
+        (function initMascotBlink() {
+            const mascotBtn = document.getElementById('bitfishMascot');
+            if (!mascotBtn) return;
+
+            function triggerBlink(duration = 320) {
+                mascotBtn.classList.add('is-blinking');
+                setTimeout(() => mascotBtn.classList.remove('is-blinking'), duration);
+            }
+
+            function spawnLocalMouthBubble() {
+                if (prefersReducedMotion) return;
+                const pop = document.createElement('span');
+                pop.className = 'mouth-bubble-pop';
+                pop.setAttribute('aria-hidden', 'true');
+                mascotBtn.appendChild(pop);
+                setTimeout(() => pop.remove(), 580);
+            }
+
+            mascotBtn.addEventListener('click', () => {
+                triggerBlink(650);
+                spawnLocalMouthBubble();
+                const rect = mascotBtn.getBoundingClientRect();
+                if (seaBubbles) seaBubbles.burst(rect.left + 8, rect.top + rect.height * 0.55);
+            });
+
+            setInterval(() => {
+                if (!mascotBtn.matches(':hover')) triggerBlink(280);
+            }, 4600);
+        })();
+
+        // Pixel-crisp 640x360 Sunlit Pond aquarium cutaway fallback when PNG isn't hosted yet
+        function renderPebbleTankFallback(imgEl) {
+            const stage = document.getElementById('pebbleHeroStage');
+            if (!stage || stage.querySelector('canvas')) return;
+            if (imgEl) imgEl.style.display = 'none';
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 360;
+            canvas.setAttribute('aria-label', 'Pebble & Fin — Sunlit Pond Aquarium Cutaway');
+            stage.appendChild(canvas);
+            if (typeof fitPebbleMediaInteger === 'function') fitPebbleMediaInteger();
+
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+
+            const tankBubbles = Array.from({ length: 24 }, () => ({
+                x: Math.floor(Math.random() * 620) + 10,
+                y: Math.floor(Math.random() * 290) + 25,
+                speed: 0.25 + Math.random() * 0.35,
+                ring: Math.random() > 0.45
+            }));
+
+            const swimmers = [
+                { x: 185, y: 138, vx: 0.28, dir: 1, type: 'shark' },
+                { x: 430, y: 142, vx: -0.22, dir: -1, type: 'puffer' },
+                { x: 310, y: 120, vx: 0.32, dir: 1, type: 'betta' },
+                { x: 510, y: 182, vx: -0.26, dir: -1, type: 'clown' },
+                { x: 308, y: 245, vx: 0.24, dir: 1, type: 'goldfish' }
+            ];
+
+            function drawFrame(t) {
+                const waterBands = ['#1AA3E8', '#1588CC', '#106EB0', '#0C5692', '#094173', '#073058'];
+                const bandH = Math.ceil(312 / waterBands.length);
+                waterBands.forEach((col, i) => {
+                    ctx.fillStyle = col;
+                    ctx.fillRect(0, i * bandH, 640, bandH + 1);
+                });
+
+                ctx.fillStyle = 'rgba(165, 236, 255, 0.11)';
+                [
+                    [95, 165, 220, 312],
+                    [210, 295, 360, 312],
+                    [365, 445, 515, 312],
+                    [490, 560, 625, 312]
+                ].forEach(([x1, x2, x3, yBot]) => {
+                    ctx.beginPath();
+                    ctx.moveTo(x1, 0);
+                    ctx.lineTo(x2, 0);
+                    ctx.lineTo(x3, yBot);
+                    ctx.lineTo(x3 - (x2 - x1), yBot);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                ctx.fillStyle = 'rgba(5, 34, 66, 0.45)';
+                [42, 74, 152, 268, 412, 488, 566, 612].forEach((rx, idx) => {
+                    const rh = 110 + (idx % 3) * 35;
+                    ctx.fillRect(rx, 312 - rh, 4, rh);
+                    ctx.fillRect(rx + 6, 312 - rh + 24, 3, rh - 24);
+                });
+
+                ctx.fillStyle = '#7CE8FF';
+                ctx.fillRect(0, 12, 640, 3);
+                ctx.fillStyle = '#D9FAFF';
+                for (let wx = 8; wx < 640; wx += 28) {
+                    ctx.fillRect(wx + Math.floor(Math.sin(t * 0.002 + wx) * 2), 11, 12, 2);
+                }
+
+                ctx.fillStyle = '#1E7A46';
+                ctx.fillRect(36, 9, 64, 6);
+                ctx.fillRect(108, 10, 44, 5);
+                ctx.fillRect(520, 9, 68, 6);
+                ctx.fillStyle = '#34B368';
+                ctx.fillRect(40, 9, 56, 3);
+                ctx.fillRect(524, 9, 60, 3);
+
+                ctx.fillStyle = '#D89E58';
+                ctx.fillRect(0, 304, 640, 14);
+                ctx.fillStyle = '#B87A3A';
+                ctx.fillRect(0, 318, 640, 22);
+                ctx.fillStyle = '#8F5826';
+                ctx.fillRect(0, 340, 640, 20);
+
+                [
+                    [14, 318, 26, 10, '#6E8599'],
+                    [86, 326, 28, 11, '#5B7083'],
+                    [168, 314, 22, 9, '#7C93A6'],
+                    [346, 310, 22, 12, '#6A308C'],
+                    [534, 316, 26, 10, '#6E8599'],
+                    [602, 324, 24, 10, '#5B7083']
+                ].forEach(([rx, ry, rw, rh, col]) => {
+                    ctx.fillStyle = '#111822';
+                    ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+                    ctx.fillStyle = col;
+                    ctx.fillRect(rx, ry, rw, rh);
+                });
+
+                [56, 574].forEach((kx) => {
+                    for (let ky = 196; ky < 306; ky += 10) {
+                        const sway = Math.round(Math.sin(t * 0.003 + ky * 0.06) * 2);
+                        ctx.fillStyle = '#0B2418';
+                        ctx.fillRect(kx + sway - 1, ky, 8, 10);
+                        ctx.fillStyle = '#228B4E';
+                        ctx.fillRect(kx + sway, ky, 6, 9);
+                        ctx.fillStyle = '#4ADE80';
+                        ctx.fillRect(kx + sway + 1, ky + 1, 2, 6);
+                    }
+                });
+
+                swimmers.forEach((f, idx) => {
+                    if (!prefersReducedMotion) {
+                        f.x += f.vx;
+                        if (f.x > 585) { f.x = 585; f.vx = -Math.abs(f.vx); f.dir = -1; }
+                        if (f.x < 45) { f.x = 45; f.vx = Math.abs(f.vx); f.dir = 1; }
+                    }
+                    const fx = Math.round(f.x);
+                    const fy = Math.round(f.y + Math.sin(t * 0.004 + idx) * 2);
+
+                    if (f.type === 'shark') {
+                        ctx.fillStyle = '#0B131E';
+                        ctx.fillRect(fx - 22, fy - 7, 44, 15);
+                        ctx.fillRect(fx - 6, fy - 14, 10, 8);
+                        ctx.fillStyle = '#6B7D91';
+                        ctx.fillRect(fx - 20, fy - 6, 40, 10);
+                        ctx.fillRect(fx - 5, fy - 13, 8, 7);
+                        ctx.fillStyle = '#E2E8F0';
+                        ctx.fillRect(fx - 18, fy + 2, 34, 5);
+                        const tx = f.dir > 0 ? fx - 27 : fx + 20;
+                        ctx.fillStyle = '#526375';
+                        ctx.fillRect(tx, fy - 9, 7, 17);
+                    } else if (f.type === 'puffer') {
+                        ctx.fillStyle = '#14110E';
+                        ctx.fillRect(fx - 11, fy - 9, 22, 18);
+                        ctx.fillStyle = '#C98A4B';
+                        ctx.fillRect(fx - 10, fy - 8, 20, 12);
+                        ctx.fillStyle = '#F3DFC1';
+                        ctx.fillRect(fx - 9, fy + 3, 18, 5);
+                        ctx.fillStyle = '#14110E';
+                        ctx.fillRect(fx - 5, fy - 4, 3, 3);
+                    } else if (f.type === 'clown') {
+                        ctx.fillStyle = '#140E0A';
+                        ctx.fillRect(fx - 10, fy - 7, 20, 14);
+                        ctx.fillStyle = '#F97316';
+                        ctx.fillRect(fx - 9, fy - 6, 18, 12);
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(fx - 4, fy - 6, 3, 12);
+                        ctx.fillRect(fx + 3, fy - 5, 3, 10);
+                    } else if (f.type === 'betta') {
+                        ctx.fillStyle = '#0B1829';
+                        ctx.fillRect(fx - 9, fy - 7, 18, 14);
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.fillRect(fx - 8, fy - 6, 15, 12);
+                        ctx.fillStyle = '#FB923C';
+                        ctx.fillRect(fx - 9, fy - 6, 6, 12);
+                    } else {
+                        ctx.fillStyle = '#140E0A';
+                        ctx.fillRect(fx - 8, fy - 6, 16, 12);
+                        ctx.fillStyle = '#FBBF24';
+                        ctx.fillRect(fx - 7, fy - 5, 14, 10);
+                    }
+                });
+
+                tankBubbles.forEach((b) => {
+                    if (!prefersReducedMotion) {
+                        b.y -= b.speed;
+                        if (b.y < 18) b.y = 300;
+                    }
+                    const bx = Math.round(b.x);
+                    const by = Math.round(b.y);
+                    ctx.fillStyle = 'rgba(210, 248, 255, 0.75)';
+                    if (b.ring) {
+                        ctx.fillRect(bx, by - 1, 2, 1);
+                        ctx.fillRect(bx - 1, by, 1, 2);
+                        ctx.fillRect(bx + 2, by, 1, 2);
+                        ctx.fillRect(bx, by + 2, 2, 1);
+                    } else {
+                        ctx.fillRect(bx, by, 2, 2);
+                    }
+                });
+
+                if (!prefersReducedMotion) requestAnimationFrame(drawFrame);
+            }
+
+            drawFrame(0);
+        }
+
+        // Keep Pebble & Fin zoomed out at native 1x (640x360) whenever possible, with gentle fallback steps
+        function fitPebbleMediaInteger() {
+            const stage = document.getElementById('pebbleHeroStage');
+            if (!stage) return;
+            const rect = stage.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            const baseW = 640;
+            const baseH = 360;
+            const neededScale = Math.max(rect.width / baseW, rect.height / baseH);
+            const steps = [1, 1.25, 1.5, 2, 3];
+            const scale = steps.find((s) => s >= neededScale) || Math.ceil(neededScale);
+            const targetW = Math.round(baseW * scale);
+            const targetH = Math.round(baseH * scale);
+
+            // Frame focal point across the central fish school, lily pads, and sandy floor
+            const maxOffsetX = Math.max(0, targetW - rect.width);
+            const maxOffsetY = Math.max(0, targetH - rect.height);
+            const offsetX = Math.round(maxOffsetX * 0.5);
+            const offsetY = Math.round(maxOffsetY * 0.52);
+            const isExactInteger = Math.abs(scale - Math.round(scale)) < 0.001;
+
+            stage.querySelectorAll('img, canvas').forEach((el) => {
+                el.style.width = targetW + 'px';
+                el.style.height = targetH + 'px';
+                el.style.left = (-offsetX) + 'px';
+                el.style.top = (-offsetY) + 'px';
+                el.style.imageRendering = isExactInteger ? 'pixelated' : 'auto';
+            });
+        }
+
+        (function initPebbleIntegerScaling() {
+            const stage = document.getElementById('pebbleHeroStage');
+            if (!stage) return;
+            fitPebbleMediaInteger();
+            window.addEventListener('resize', fitPebbleMediaInteger);
+            window.addEventListener('load', fitPebbleMediaInteger);
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(fitPebbleMediaInteger).observe(stage);
+            }
+        })();
+
+        function showToast(message) {
+            const toast = document.getElementById('copyToast');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add('visible');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('visible'), 2200);
+        }
+
+        function copyAddress(email, btn) {
+            try {
+                const tempInput = document.createElement('textarea');
+                tempInput.value = email;
+                tempInput.setAttribute('readonly', '');
+                tempInput.style.position = 'absolute';
+                tempInput.style.left = '-9999px';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+
+                if (btn) {
+                    const originalLabel = btn.textContent;
+                    btn.textContent = 'Copied';
+                    btn.classList.add('copied');
+                    setTimeout(() => {
+                        btn.textContent = originalLabel;
+                        btn.classList.remove('copied');
+                    }, 1800);
+                }
+
+                showToast('Copied ' + email + ' to clipboard');
+            } catch (err) {
+                showToast('Could not copy automatically: ' + email);
+            }
+        }
+    </script>
+</body>
+</html>
