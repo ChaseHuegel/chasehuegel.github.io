@@ -277,7 +277,8 @@
         }
 
         .game-media img,
-        .game-media canvas {
+        .game-media canvas,
+        .game-media video {
             width: 100%;
             height: 100%;
             display: block;
@@ -290,7 +291,8 @@
         }
 
         .game-media.pebble-media img,
-        .game-media.pebble-media canvas {
+        .game-media.pebble-media canvas,
+        .game-media.pebble-media video {
             position: absolute;
             top: 0;
             left: 0;
@@ -882,12 +884,19 @@
                 <!-- GAME 2: PEBBLE & FIN -->
                 <article class="game-card pebble-card" id="pebble">
                     <div class="game-media pebble-media" id="pebbleHeroStage">
-                        <img
-                            id="pebbleHeroImg"
-                            src="/images/pebble_fin_clean.png"
-                            alt="Pebble &amp; Fin — Sunlit Pond Aquarium Cutaway"
+                        <video
+                            id="pebbleHeroVideo"
+                            autoplay
+                            loop
+                            muted
+                            playsinline
+                            preload="metadata"
+                            poster="/images/pebble_fin_clean.png"
+                            aria-label="Pebble &amp; Fin — Sunlit Pond Aquarium Gameplay Clip"
                             onerror="renderPebbleTankFallback(this);"
                         >
+                            <source src="/images/pebble-and-fin-clip.mp4" type="video/mp4">
+                        </video>
                     </div>
                     <div class="game-body">
                         <div>
@@ -1348,7 +1357,7 @@
             const offsetY = Math.round(maxOffsetY * 0.52);
             const isExactInteger = Math.abs(scale - Math.round(scale)) < 0.001;
 
-            stage.querySelectorAll('img, canvas').forEach((el) => {
+            stage.querySelectorAll('img, canvas, video').forEach((el) => {
                 el.style.width = targetW + 'px';
                 el.style.height = targetH + 'px';
                 el.style.left = (-offsetX) + 'px';
@@ -1365,6 +1374,20 @@
             window.addEventListener('load', fitPebbleMediaInteger);
             if (typeof ResizeObserver !== 'undefined') {
                 new ResizeObserver(fitPebbleMediaInteger).observe(stage);
+            }
+
+            // Show the crisp static poster frame instead of motion when the
+            // visitor asked their OS to reduce motion.
+            const pebbleVideo = document.getElementById('pebbleHeroVideo');
+            if (pebbleVideo) {
+                if (prefersReducedMotion) {
+                    pebbleVideo.removeAttribute('autoplay');
+                    pebbleVideo.pause();
+                }
+                const sourceEl = pebbleVideo.querySelector('source');
+                if (sourceEl) {
+                    sourceEl.addEventListener('error', () => renderPebbleTankFallback(pebbleVideo));
+                }
             }
         })();
 
