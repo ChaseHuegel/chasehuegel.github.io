@@ -4,7 +4,7 @@ Contact
 ## Discord
 Want to join the community? The Discord server can be used to ask questions, provide feedback, engage with developers, and get the latest news and updates.
 
-[Join Discord](https://discord.com/invite/dJJH5UXm9C)
+[Join Discord](https://discord.gg/3bKhCcXtWu)
 
 ## Support
 Have a question or need some help with Wayward Beyond or Swordfish? You may also reach out through email instead of Discord.
